@@ -1,12 +1,10 @@
-var CACHE = 'week-workbench-v6-green7';
-var ASSETS = [
-  '/', '/index.html', '/manifest.webmanifest?v=6',
-  '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png',
-  '/apple-touch-icon.png', '/favicon-32.png', '/favicon-64.png', '/favicon.ico'
-];
+/* 极简 Service Worker：全量网络优先 + 离线兜底。
+   不在 install 阶段预缓存 —— 任一资源缺失都不会让 SW 安装失败，页面永远能打开。
+   也不做 cache-first —— 永远不会拿旧清单/旧图标把浏览器的安装状态搞乱。 */
+var CACHE = 'wb-v7';
 
 self.addEventListener('install', function(e){
-  e.waitUntil(caches.open(CACHE).then(function(c){ return c.addAll(ASSETS); }).then(function(){ return self.skipWaiting(); }));
+  e.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener('activate', function(e){
@@ -18,51 +16,24 @@ self.addEventListener('activate', function(e){
 });
 
 self.addEventListener('fetch', function(e){
-  var req = e.request, url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;   // 跨域不缓存
+  var req = e.request;
   if (req.method !== 'GET') return;
+  var url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
 
-  // manifest：必须始终走网络。吃旧清单会让浏览器安装状态与实际不一致
-  if (url.pathname === '/manifest.webmanifest'){
-    e.respondWith(
-      fetch(req).then(function(res){
-        if (res && res.status === 200){
-          var copy = res.clone();
-          caches.open(CACHE).then(function(c){ c.put(req, copy); });
-        }
-        return res;
-      }).catch(function(){ return caches.match(req); })
-    );
-    return;
-  }
-
-  // 页面 / 导航：网络优先，离线回退缓存
-  var isDoc = req.mode === 'navigate' || /\.html?$/.test(url.pathname) || url.pathname.endsWith('/');
-  if (isDoc){
-    e.respondWith(
-      fetch(req).then(function(res){
-        if (res && res.status === 200){
-          var copy = res.clone();
-          caches.open(CACHE).then(function(c){ c.put(req, copy); });
-        }
-        return res;
-      }).catch(function(){
-        return caches.match(req).then(function(r){ return r || caches.match('/index.html'); });
-      })
-    );
-    return;
-  }
-  // 静态资源：缓存优先
   e.respondWith(
-    caches.match(req).then(function(cached){
-      var net = fetch(req).then(function(res){
-        if (res && res.status === 200){
-          var copy = res.clone();
-          caches.open(CACHE).then(function(c){ c.put(req, copy); });
-        }
-        return res;
+    fetch(req).then(function(res){
+      if (res && res.status === 200 && res.type === 'basic'){
+        var copy = res.clone();
+        caches.open(CACHE).then(function(c){ c.put(req, copy); });
+      }
+      return res;
+    }).catch(function(){
+      return caches.match(req).then(function(r){
+        if (r) return r;
+        if (req.mode === 'navigate') return caches.match('/index.html');
+        return Response.error();
       });
-      return cached || net;
     })
   );
 });
