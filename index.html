@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="周工作台">
-<link rel="manifest" href="/manifest.webmanifest">
+<link rel="manifest" href="/manifest.webmanifest?v=6">
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="shortcut icon" href="/favicon.ico">
@@ -226,9 +226,31 @@
   .install-help .ih-body b{color:var(--text)}
   .install-help .ih-note{font-size:11px}
   @media (max-width:700px){ .install-help{width:100%} }
+
+  /* 半安装残留提示条：仅未安装的国产浏览器显示，可关闭，不拦截任何安装事件 */
+  .stuck-tip{
+    width:287mm;max-width:100%;margin:0 0 14px;padding:12px 14px;border:1px solid #f5c542;
+    border-radius:10px;background:#fffbeb;color:#6b5200;font-size:12.5px;line-height:1.8;
+  }
+  .stuck-tip b{color:#1b2429}
+  .stuck-tip .x{
+    float:right;margin:-2px -4px 0 8px;width:28px;height:28px;border:0;background:transparent;
+    color:#a07900;font-size:20px;line-height:1;cursor:pointer;
+  }
+  @media (max-width:700px){ .stuck-tip{width:100%;font-size:13px} }
+  @media print{ .stuck-tip{display:none!important} }
 </style>
 </head>
 <body>
+
+  <div class="stuck-tip" id="stuckTip" hidden>
+    <button class="x" onclick="closeStuck()" aria-label="关闭提示">×</button>
+    <b>在「添加到桌面」里看到「该应用已安装」，但桌面并没有图标？</b>
+    那是浏览器记住的半安装记录，图标没真正生成。<br>
+    1）先清旧记录：设置 → 应用设置 → 应用管理 → 搜索「周工作台」→ 卸载；<br>
+    2）回到本页下拉刷新，再点 菜单 → 添加到桌面 → 安装网页应用；<br>
+    3）仍然不行：用 Chrome 打开本页 → 右上 ⋮ → 安装应用（装完是系统桌面图标）。
+  </div>
 
   <div class="toolbar">
     <div>
@@ -614,6 +636,26 @@ if (syncCfg.token) setInterval(function(){ if (!isEditing()) syncNow(true); }, 4
 /* Service Worker：联网优先取页面，静态资源缓存 */
 if (navigator.serviceWorker){
   navigator.serviceWorker.register('/sw.js').catch(function(){});
+}
+
+/* 半安装残留提示：未安装 + 国产浏览器 + 没收到原生安装事件时才出现。
+   只监听不拦截（不调用 preventDefault / prompt），浏览器原生行为完全不受影响 */
+(function(){
+  var tip = document.getElementById('stuckTip');
+  if (!tip) return;
+  var standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  var ua = navigator.userAgent || '';
+  var isCn = /MiuiBrowser|MicroMessenger|MQQBrowser|QQBrowser|UCBrowser|Quark|HuaweiBrowser|VivoBrowser|HeyTapBrowser/i.test(ua);
+  var prompted = false;
+  window.addEventListener('beforeinstallprompt', function(){ prompted = true; tip.hidden = true; });
+  if (standalone || !isCn) return;
+  try { if (localStorage.getItem('wb_stuck_tip') === '1') return; } catch (e) {}
+  setTimeout(function(){ if (!prompted) tip.hidden = false; }, 2500);
+})();
+function closeStuck(){
+  var t = document.getElementById('stuckTip');
+  if (t) t.hidden = true;
+  try { localStorage.setItem('wb_stuck_tip', '1'); } catch (e) {}
 }
 </script>
 
