@@ -1,7 +1,8 @@
-var CACHE = 'week-workbench-v4-root';
+var CACHE = 'week-workbench-v5-green7';
 var ASSETS = [
   '/', '/index.html', '/manifest.webmanifest',
-  '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png'
+  '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png',
+  '/apple-touch-icon.png', '/favicon-32.png', '/favicon-64.png', '/favicon.ico'
 ];
 
 self.addEventListener('install', function(e){
