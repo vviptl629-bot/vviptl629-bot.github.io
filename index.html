@@ -9,12 +9,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="周工作台">
-<link rel="manifest" href="/manifest.webmanifest?v=7">
-<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
-<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
-<link rel="shortcut icon" href="/favicon.ico">
-<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
-<link rel="apple-touch-icon" sizes="192x192" href="/icon-192.png">
+<link rel="manifest" href="/manifest.webmanifest?v=8">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png?v=8">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=8">
+<link rel="shortcut icon" href="/favicon.ico?v=8">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=8">
+<link rel="apple-touch-icon" sizes="192x192" href="/icon-192.png?v=8">
 <script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
 <title>周工作台 · 完成 / 未完成 · 周复盘</title>
 <style>
@@ -170,6 +170,36 @@
     color:var(--muted);font-size:14px;cursor:pointer;margin-bottom:24px;
   }
 
+
+  /* ---------- 当周未完成事项汇总 ---------- */
+  .m-tab .badge{
+    display:inline-block;min-width:18px;padding:0 5px;margin-left:4px;border-radius:9px;
+    background:rgba(14,148,136,.14);color:var(--accent);font-size:12px;line-height:18px;font-weight:700;
+  }
+  .m-tab.active .badge{background:#ffffff;color:var(--accent)}
+  .m-tab .badge:empty{display:none}
+  .u-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:12px}
+  .u-head h2{margin:0}
+  .u-count{font-size:13px;font-weight:700;color:var(--accent);white-space:nowrap}
+  .u-empty{text-align:center;color:var(--muted);font-size:15px;padding:36px 0;line-height:1.8}
+  .u-empty b{display:block;font-size:30px;color:var(--accent);margin-bottom:8px}
+  .u-group{margin-bottom:16px}
+  .u-day{font-size:13px;font-weight:700;color:var(--accent);border-bottom:1px solid var(--line);padding-bottom:6px;margin:0 0 4px}
+  .u-row{display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line);cursor:pointer}
+  .u-row:last-child{border-bottom:0}
+  .u-chk{
+    flex:none;width:24px;height:24px;border:2px solid var(--muted);border-radius:6px;
+    display:flex;align-items:center;justify-content:center;color:#ffffff;font-size:15px;line-height:1;
+  }
+  .u-row:active .u-chk{border-color:var(--accent);background:rgba(14,148,136,.12)}
+  .u-txt{flex:1;min-width:0;font-size:15px;line-height:1.45;word-break:break-all;color:var(--text)}
+  .u-go{flex:none;font-size:12px;color:var(--muted)}
+  .m-jump{
+    width:100%;min-height:44px;margin:2px 0 4px;background:rgba(14,148,136,.08);
+    border:1px solid var(--line);border-radius:10px;color:var(--accent);font-size:14px;font-weight:700;cursor:pointer;
+  }
+  .u-scroll{max-height:62vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+
   .btn[hidden]{display:none!important}
   .sync-label{display:block;font-size:12px;color:var(--muted);margin:14px 0 6px}
   .sync-input{
@@ -204,7 +234,9 @@
     }
     .toolbar,.sheet{display:none!important}
     .mobile-wrap{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
-    #m-day-view,#m-week-view{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+    #m-day-view,#m-week-view,#m-undone-view{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+    .m-card.undone-card{display:block;overflow-y:auto;-webkit-overflow-scrolling:touch}
+    .m-jump{flex:none}
     /* 卡片撑满剩余高度，事项行均匀拉开，添加入口贴卡片底部 */
     .m-card{display:flex;flex-direction:column;flex:1 1 auto}
     .m-card h2,.m-stat,.m-label,.m-add,.m-clear{flex:none}
@@ -223,7 +255,7 @@
   @page{size:A4 landscape;margin:5mm}
   @media print{
     html,body{background:#fff!important;color:#000!important;padding:0!important;margin:0!important;display:block!important}
-    .toolbar,.add,.mobile-wrap,.install-help{display:none!important}
+    .toolbar,.add,.mobile-wrap,.install-help,.modal-mask{display:none!important}
     .sheet{width:287mm!important;height:200mm!important;background:#fff!important;border-color:#000!important;display:grid!important}
     .cell{border-color:#000!important}
     .meta,.stats,.stats .undone,.item input,.week .review{color:#000!important;background:transparent!important}
@@ -260,6 +292,7 @@
       </div>
     </div>
     <div class="tools">
+      <button class="btn ghost" onclick="openUndone()">未完成汇总</button>
       <button class="btn ghost" onclick="openSync()">云同步</button>
       <button class="btn" onclick="window.print()">打印这张表</button>
       <button class="btn ghost" onclick="clearWeek()">清空本周</button>
@@ -287,6 +320,7 @@
     <div class="m-tabs">
       <button class="m-tab active" id="tab-day" onclick="setView('day')">按日</button>
       <button class="m-tab" id="tab-week" onclick="setView('week')">按周</button>
+      <button class="m-tab" id="tab-undone" onclick="setView('undone')">未完成<span class="badge" id="u-badge"></span></button>
     </div>
     <div id="m-day-view">
       <div class="day-strip" id="day-strip"></div>
@@ -294,6 +328,10 @@
     </div>
     <div id="m-week-view" style="display:none">
       <div class="m-card" id="week-card"></div>
+      <button class="m-clear" onclick="clearWeek()">清空本周记录</button>
+    </div>
+    <div id="m-undone-view" style="display:none">
+      <div class="m-card undone-card" id="undone-card"></div>
       <button class="m-clear" onclick="clearWeek()">清空本周记录</button>
     </div>
   </div>
@@ -328,6 +366,13 @@
       <div class="modal-actions">
         <button class="ghost" onclick="closeSync()">关闭</button>
       </div>
+    </div>
+  </div>
+
+  <div class="modal-mask" id="undoneModal" hidden>
+    <div class="modal-card">
+      <div class="u-scroll" id="undoneModalBody"></div>
+      <button onclick="closeUndone()">关闭</button>
     </div>
   </div>
 
@@ -426,10 +471,14 @@ function setView(v){
   view = v;
   document.getElementById('m-day-view').style.display = v === 'day' ? '' : 'none';
   document.getElementById('m-week-view').style.display = v === 'week' ? '' : 'none';
-  document.getElementById('tab-day').className = 'm-tab' + (v === 'day' ? ' active' : '');
-  document.getElementById('tab-week').className = 'm-tab' + (v === 'week' ? ' active' : '');
+  document.getElementById('m-undone-view').style.display = v === 'undone' ? '' : 'none';
+  ['day','week','undone'].forEach(function(k){
+    document.getElementById('tab-' + k).className = 'm-tab' + (v === k ? ' active' : '');
+  });
   if (v === 'week') renderWeek();
+  if (v === 'undone') renderUndone();
 }
+function jumpUndone(){ setView('undone'); }
 function jumpDay(i){ curDay = i; setView('day'); renderDay(); }
 function renderDay(){
   var strip = '';
@@ -467,14 +516,70 @@ function renderWeek(){
       '<h2>' + weekLabel(weekOffset) + '概览</h2>'
     + '<div class="m-stat">完成 ' + all[0] + '<span class="undone">未完成 ' + all[1] + '</span></div>'
     + rows
+    + '<button class="m-jump" onclick="jumpUndone()">查看本周未完成事项（' + all[1] + '）→</button>'
     + '<div class="m-label">' + weekLabel(weekOffset) + '复盘</div>'
     + '<textarea class="m-review" placeholder="做对了什么 / 没做什么 / 下周怎么调整…" oninput="setReview(this.value)">' + esc(data.review) + '</textarea>';
+}
+
+/* ---------- 当周未完成事项汇总 ---------- */
+function undoneList(){
+  var out = [];
+  for (var i = 0; i < 7; i++){
+    var items = [];
+    data.days[i].forEach(function(it, j){
+      if (String(it.t || '').trim() && !it.done) items.push({ j:j, t:String(it.t) });
+    });
+    if (items.length) out.push({ day:i, items:items });
+  }
+  return out;
+}
+function undoneCount(){
+  var n = 0;
+  undoneList().forEach(function(g){ n += g.items.length; });
+  return n;
+}
+function undoneHTML(){
+  var groups = undoneList(), n = 0, h = '';
+  groups.forEach(function(g){ n += g.items.length; });
+  h += '<div class="u-head"><h2>' + weekLabel(weekOffset) + '未完成事项</h2>'
+     + '<span class="u-count">共 ' + n + ' 项</span></div>';
+  if (!n) return h + '<div class="u-empty"><b>√</b>本周事项已全部完成</div>';
+  groups.forEach(function(g){
+    h += '<div class="u-group"><div class="u-day">' + week[g.day][0] + ' · ' + week[g.day][1] + '</div>';
+    g.items.forEach(function(it){
+      h += '<div class="u-row" onclick="toggle(' + g.day + ',' + it.j + ')">'
+         + '<span class="u-chk"></span>'
+         + '<span class="u-txt">' + esc(it.t) + '</span>'
+         + '<span class="u-go">标记完成</span></div>';
+    });
+    h += '</div>';
+  });
+  return h;
+}
+function renderUndone(){
+  var el = document.getElementById('undone-card');
+  if (el) el.innerHTML = undoneHTML();
+}
+function renderUndoneModal(){
+  var el = document.getElementById('undoneModalBody');
+  if (el) el.innerHTML = undoneHTML();
+}
+function openUndone(){ renderUndoneModal(); document.getElementById('undoneModal').hidden = false; }
+function closeUndone(){ document.getElementById('undoneModal').hidden = true; }
+function updateUndoneBadge(){
+  var el = document.getElementById('u-badge');
+  if (el) el.textContent = undoneCount() || '';
 }
 
 /* ---------- 共享操作 ---------- */
 function refresh(){
   render();
-  if (view === 'day') renderDay(); else renderWeek();
+  if (view === 'day') renderDay();
+  else if (view === 'week') renderWeek();
+  else renderUndone();
+  updateUndoneBadge();
+  var m = document.getElementById('undoneModal');
+  if (m && !m.hidden) renderUndoneModal();
 }
 function shiftWeek(n){
   var off = weekOffset + n;
@@ -499,6 +604,7 @@ function setItem(i, j, v){
     var m = document.getElementById('m-stat');
     if (m) m.innerHTML = '完成 ' + c[0] + '<span class="undone">未完成 ' + c[1] + '</span>';
   }
+  updateUndoneBadge();
 }
 function clearWeek(){
   if (!confirm('清空「' + weekLabel(weekOffset) + '」的所有记录？此操作不可撤销。')) return;
@@ -506,7 +612,7 @@ function clearWeek(){
   data = emptyData();
   save(); refresh();
 }
-render(); renderDay();
+render(); renderDay(); updateUndoneBadge();
 
 /* ---------- 云同步（Gist） ---------- */
 var SYNC_CFG = 'a4-week-workbench-sync-v1';
