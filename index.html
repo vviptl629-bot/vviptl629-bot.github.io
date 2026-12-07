@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="周工作台">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+<title>周工作台 · 完成 / 未完成 · 周复盘</title>
+<style>
+  :root{
+    --bg:#ffffff;--card:#f6f9f9;--text:#1b2429;--muted:#5f6f78;
+    --accent:#0e9488;--line:#d6dfe1;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg);color:var(--text);
+    font-family:"Microsoft YaHei","PingFang SC","Segoe UI",sans-serif;
+    padding:20px 16px 40px;display:flex;flex-direction:column;align-items:center;
+  }
+  button,input,textarea{font-family:inherit}
+  .toolbar{
+    width:287mm;max-width:100%;display:flex;align-items:center;justify-content:space-between;
+    gap:14px;margin-bottom:14px;flex-wrap:wrap;
+  }
+  .toolbar h1{font-size:17px;margin:0;font-weight:700}
+  .toolbar p{margin:5px 0 0;font-size:11px;color:var(--muted);line-height:1.55}
+  .tools{display:flex;gap:8px}
+  .btn{
+    background:var(--accent);color:#ffffff;border:0;border-radius:6px;
+    padding:9px 16px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;
+  }
+  .btn.ghost{background:transparent;color:var(--muted);border:1px solid var(--line)}
+  .btn:hover{filter:brightness(1.08)}
+
+  /* 周切换 */
+  .week-nav,.m-week-nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .week-nav{margin-top:10px}
+  .week-nav span,.m-week-nav span{font-size:12px;font-weight:700;color:var(--accent);text-align:center;white-space:nowrap}
+  .week-nav span{min-width:130px}
+  .nav-btn{
+    background:transparent;border:1px solid var(--line);color:var(--text);
+    border-radius:6px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;
+  }
+  .nav-btn:hover{border-color:var(--accent);color:var(--accent)}
+  .m-week-nav{margin:12px 0 0;justify-content:space-between;gap:6px}
+  .m-week-nav .nav-btn{min-height:40px;padding:0 10px;font-size:13px;flex:none}
+  .m-week-nav span{flex:1;font-size:12px;min-width:0}
+
+  .sheet{
+    width:287mm;height:200mm;background:var(--card);
+    border:1.5px solid var(--line);flex:none;overflow:hidden;
+    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));
+  }
+  .cell{
+    border-right:1px solid var(--line);border-bottom:1px solid var(--line);
+    padding:3mm;min-width:0;min-height:0;overflow:hidden;position:relative;
+  }
+  .cell:nth-child(4n){border-right:0}
+  .cell:nth-child(n+5){border-bottom:0}
+  .meta{position:absolute;top:2mm;right:2.5mm;font-size:10px;line-height:1.35;text-align:right;color:var(--muted)}
+  .stats{margin-top:8mm;font-size:11px;font-weight:700;color:var(--accent);letter-spacing:.2px}
+  .stats .undone{color:var(--muted);margin-left:3mm}
+  .list{margin-top:2mm}
+  .item{display:flex;align-items:center;gap:1.2mm;margin-bottom:1.4mm}
+  .chk{
+    flex:none;width:3.2mm;height:3.2mm;border:1px solid var(--muted);border-radius:1px;
+    cursor:pointer;display:flex;align-items:center;justify-content:center;
+    font-size:9px;line-height:1;user-select:none;
+  }
+  .chk.done{background:var(--accent);border-color:var(--accent);color:#ffffff}
+  .chk.done::after{content:"√"}
+  .item input{
+    flex:1;min-width:0;background:transparent;border:0;border-bottom:1px dotted var(--line);
+    color:var(--text);font:inherit;font-size:10.5px;padding:1px 0;outline:none;
+  }
+  .item input:focus{border-bottom-color:var(--accent)}
+  .item.done input{color:var(--muted);text-decoration:line-through}
+  .add{
+    margin-top:1mm;background:transparent;border:1px dashed var(--line);color:var(--muted);
+    font-size:10px;cursor:pointer;padding:2mm 3mm;border-radius:3px;width:100%;
+  }
+  .add:hover{color:var(--accent);border-color:var(--accent)}
+  .week .review{
+    width:100%;height:calc(100% - 25mm);margin-top:3mm;
+    background:transparent;border:0;color:var(--text);font:inherit;font-size:11px;
+    line-height:1.55;resize:none;outline:none;
+  }
+  .week .review::placeholder{color:var(--muted)}
+
+  /* ---------- 手机端 ---------- */
+  .mobile-wrap{display:none;width:100%;max-width:640px;margin:0 auto}
+  .m-head h1{font-size:20px;margin:0 0 4px}
+  .m-head p{margin:0;font-size:12px;color:var(--muted)}
+  .m-tabs{display:flex;gap:8px;margin:16px 0 12px}
+  .m-tab{
+    flex:1;min-height:46px;border:1px solid var(--line);background:transparent;color:var(--muted);
+    border-radius:10px;font-size:16px;font-weight:700;cursor:pointer;
+  }
+  .m-tab.active{background:var(--accent);border-color:var(--accent);color:#ffffff}
+  .day-strip{
+    display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;margin-bottom:10px;
+    -webkit-overflow-scrolling:touch;
+  }
+  .day-chip{
+    flex:none;min-width:66px;min-height:56px;border:1px solid var(--line);border-radius:10px;
+    background:var(--card);color:var(--muted);font-size:13px;line-height:1.5;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;position:relative;
+  }
+  .day-chip b{font-size:15px;color:var(--text)}
+  .day-chip.active{border-color:var(--accent);background:rgba(14,148,136,.12)}
+  .day-chip.active b{color:var(--accent)}
+  .day-chip .dot{position:absolute;top:6px;right:7px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+  .m-card{
+    background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:12px;
+  }
+  .m-card h2{font-size:19px;margin:0 0 8px}
+  .m-stat{font-size:15px;font-weight:700;color:var(--accent);margin-bottom:14px}
+  .m-stat .undone{color:var(--muted);margin-left:12px}
+  .m-item{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .m-chk{
+    flex:none;width:28px;height:28px;border:2px solid var(--muted);border-radius:6px;
+    display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none;font-size:18px;
+  }
+  .m-chk.done{background:var(--accent);border-color:var(--accent);color:#ffffff}
+  .m-chk.done::after{content:"√"}
+  .m-item input{
+    flex:1;min-width:0;background:transparent;border:0;border-bottom:1px solid var(--line);
+    color:var(--text);font-size:16px;padding:8px 0;outline:none;
+  }
+  .m-item input:focus{border-bottom-color:var(--accent)}
+  .m-item.done input{color:var(--muted);text-decoration:line-through}
+  .m-add{
+    width:100%;min-height:44px;margin-top:4px;background:transparent;border:1px dashed var(--line);
+    border-radius:10px;color:var(--accent);font-size:15px;font-weight:700;cursor:pointer;
+  }
+  .m-nav{display:flex;gap:10px;margin-bottom:16px}
+  .m-nav button{
+    flex:1;min-height:46px;background:transparent;border:1px solid var(--line);border-radius:10px;
+    color:var(--text);font-size:15px;cursor:pointer;
+  }
+  .m-nav button:disabled{opacity:.35;cursor:default}
+  .wk-row{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:12px 4px;border-bottom:1px solid var(--line);cursor:pointer;font-size:15px;
+  }
+  .wk-row:last-child{border-bottom:0}
+  .wk-row .wdate{color:var(--muted);font-size:13px;margin-left:6px}
+  .wk-row .wstat{font-size:13px;color:var(--accent);font-weight:700}
+  .wk-row .wstat span{color:var(--muted);margin-left:8px}
+  .m-review{
+    width:100%;min-height:170px;background:transparent;border:1px solid var(--line);border-radius:10px;
+    color:var(--text);font-size:16px;line-height:1.6;padding:12px;resize:vertical;outline:none;
+  }
+  .m-label{font-size:13px;color:var(--muted);margin:16px 0 8px}
+  .m-clear{
+    width:100%;min-height:46px;background:transparent;border:1px solid var(--line);border-radius:10px;
+    color:var(--muted);font-size:14px;cursor:pointer;margin-bottom:24px;
+  }
+
+  .btn[hidden]{display:none!important}
+  .m-sync{
+    margin-top:8px;min-height:38px;padding:0 14px;background:transparent;color:var(--accent);
+    border:1px solid var(--accent);border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;
+  }
+  .sync-label{display:block;font-size:12px;color:var(--muted);margin:14px 0 6px}
+  .sync-input{
+    width:100%;min-height:44px;background:var(--bg);border:1px solid var(--line);border-radius:8px;
+    color:var(--text);font-size:15px;padding:10px 12px;outline:none;
+  }
+  .sync-input:focus{border-color:var(--accent)}
+  .sync-msg{font-size:12px;color:var(--muted);margin:12px 0 0;min-height:18px;line-height:1.6}
+  .modal-actions{display:flex;gap:8px;margin-top:12px}
+  .modal-actions button{margin-top:0}
+  .modal-actions button.ghost{background:transparent;border:1px solid var(--line);color:var(--muted)}
+  .modal-mask{
+    position:fixed;inset:0;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;
+    padding:24px;z-index:99;
+  }
+  .modal-card{
+    background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;
+    max-width:460px;width:100%;color:var(--text);
+  }
+  .modal-card h3{margin:0 0 12px;font-size:18px}
+  .modal-card button{
+    margin-top:18px;width:100%;min-height:44px;background:var(--accent);color:#ffffff;
+    border:0;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;
+  }
+  .modal-mask[hidden]{display:none!important}
+
+  @media (min-width:701px){ .mobile-wrap{display:none!important} }
+  @media (max-width:700px){
+    body{padding:16px 12px 32px;align-items:stretch}
+    .toolbar,.sheet{display:none!important}
+    .mobile-wrap{display:block}
+  }
+
+  @page{size:A4 landscape;margin:5mm}
+  @media print{
+    html,body{background:#fff!important;color:#000!important;padding:0!important;margin:0!important;display:block!important}
+    .toolbar,.add,.mobile-wrap{display:none!important}
+    .sheet{width:287mm!important;height:200mm!important;background:#fff!important;border-color:#000!important;display:grid!important}
+    .cell{border-color:#000!important}
+    .meta,.stats,.stats .undone,.item input,.week .review{color:#000!important;background:transparent!important}
+    .chk{border-color:#000!important;background:transparent!important;color:#000!important}
+    .item.done input{text-decoration:none!important;color:#000!important}
+    .item input{border-bottom:0!important}
+  }
+</style>
+</head>
+<body>
+
+  <div class="toolbar">
+    <div>
+      <h1>周工作台</h1>
+      <p id="range">—</p>
+      <p>每天勾选事项：打勾＝完成，未打勾＝未完成；第一格写周复盘。改动自动保存在本机浏览器。</p>
+      <div class="week-nav">
+        <button class="nav-btn" onclick="shiftWeek(-1)">‹ 上一周</button>
+        <span id="week-nav-label">本周</span>
+        <button class="nav-btn" onclick="shiftWeek(1)">下一周 ›</button>
+        <button class="nav-btn" onclick="goThisWeek()">回本周</button>
+      </div>
+    </div>
+    <div class="tools">
+      <button class="btn ghost" onclick="openSync()">云同步</button>
+      <button class="btn" onclick="window.print()">打印这张表</button>
+      <button class="btn ghost" onclick="clearWeek()">清空本周</button>
+    </div>
+  </div>
+
+  <div class="sheet" id="sheet"></div>
+
+  <div class="mobile-wrap">
+    <div class="m-head">
+      <h1>周工作台</h1>
+      <p id="m-range">—</p>
+      <button class="m-sync" onclick="openSync()">云同步 · 手机电脑互通</button>
+    </div>
+    <div class="m-week-nav">
+      <button class="nav-btn" onclick="shiftWeek(-1)">‹ 上周</button>
+      <span id="m-week-nav-label">本周</span>
+      <button class="nav-btn" onclick="shiftWeek(1)">下周 ›</button>
+      <button class="nav-btn" onclick="goThisWeek()">回本周</button>
+    </div>
+    <div class="m-tabs">
+      <button class="m-tab active" id="tab-day" onclick="setView('day')">按日</button>
+      <button class="m-tab" id="tab-week" onclick="setView('week')">按周</button>
+    </div>
+    <div id="m-day-view">
+      <div class="day-strip" id="day-strip"></div>
+      <div class="m-card" id="day-card"></div>
+      <div class="m-nav">
+        <button id="prev-day" onclick="shiftDay(-1)">← 前一天</button>
+        <button id="next-day" onclick="shiftDay(1)">后一天 →</button>
+      </div>
+    </div>
+    <div id="m-week-view" style="display:none">
+      <div class="m-card" id="week-card"></div>
+      <button class="m-clear" onclick="clearWeek()">清空本周记录</button>
+    </div>
+  </div>
+
+  <div class="modal-mask" id="syncModal" hidden>
+    <div class="modal-card">
+      <h3>云同步（手机 ↔ 电脑）</h3>
+      <p style="font-size:12px;color:var(--muted);line-height:1.7;margin:0">
+        两台设备填同一个 Token 和 Gist ID 即可共享记录。<br>
+        Gist ID 已预置好；Token 只存在你自己的浏览器里，绝不写进网页。
+      </p>
+      <label class="sync-label">GitHub Token（需 gist 权限）</label>
+      <input class="sync-input" type="password" id="syncToken" placeholder="ghp_...">
+      <label class="sync-label">Gist ID</label>
+      <input class="sync-input" type="text" id="syncGist" value="189186434208ca5d0460d0fb52eaa5f6">
+      <p class="sync-msg" id="syncMsg">未启用。填写 Token 后点「启用并同步」。</p>
+      <div class="modal-actions">
+        <button onclick="syncEnable()">启用并同步</button>
+        <button class="ghost" onclick="syncPull()">仅下载</button>
+        <button class="ghost" onclick="syncDisable()">停用</button>
+      </div>
+      <div class="modal-actions">
+        <button class="ghost" onclick="closeSync()">关闭</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+var dayNames = ['周一','周二','周三','周四','周五','周六','周日'];
+function pad(n){ return n < 10 ? '0' + n : '' + n; }
+function keyOf(d){ return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+
+/* ---------- 周切换：0=本周 -1=上周 +1=下周 ---------- */
+function emptyData(){
+  var d = { days: [], review: '' };
+  for (var i = 0; i < 7; i++) d.days.push([{t:'',done:false},{t:'',done:false},{t:'',done:false}]);
+  return d;
+}
+function weekLabel(off){
+  if (off === 0) return '本周';
+  if (off === -1) return '上周';
+  if (off === 1) return '下周';
+  return off < 0 ? Math.abs(off) + '周前' : off + '周后';
+}
+var weekOffset = 0;
+try { var _wo = parseInt(sessionStorage.getItem('a4-week-workbench-offset'), 10); if (!isNaN(_wo)) weekOffset = _wo; } catch (e) {}
+var week = [], monday = null, storageKey = '', rangeText = '', data = null;
+function loadWeek(off){
+  weekOffset = off;
+  try { sessionStorage.setItem('a4-week-workbench-offset', String(off)); } catch (e) {}
+  var now = new Date(), wd = now.getDay() || 7;
+  monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - wd + 1 + off * 7);
+  week = [];
+  for (var i = 0; i < 7; i++){
+    var d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+    week.push([dayNames[i], (d.getMonth() + 1) + '月' + d.getDate() + '日', (d.getMonth() + 1) + '/' + d.getDate()]);
+  }
+  storageKey = 'a4-week-workbench-' + keyOf(monday);
+  rangeText = weekLabel(off) + ' ' + week[0][1] + ' – ' + week[6][1] + ' · 自动保存';
+  var navLabel = weekLabel(off) + ' ' + week[0][2] + '–' + week[6][2];
+  document.getElementById('range').textContent = rangeText;
+  document.getElementById('m-range').textContent = rangeText;
+  var a = document.getElementById('week-nav-label'), b = document.getElementById('m-week-nav-label');
+  if (a) a.textContent = navLabel;
+  if (b) b.textContent = navLabel;
+  try { data = JSON.parse(localStorage.getItem(storageKey)); } catch (e) { data = null; }
+  if (!data || !data.days || data.days.length !== 7) data = emptyData();
+}
+loadWeek(weekOffset);
+function save(){
+  data.updatedAt = Date.now();
+  try { localStorage.setItem(storageKey, JSON.stringify(data)); } catch (e) {}
+  schedulePush();
+}
+function countDay(i){
+  var done = 0, undone = 0;
+  data.days[i].forEach(function(x){
+    if (String(x.t || '').trim()) { if (x.done) done++; else undone++; }
+  });
+  return [done, undone];
+}
+function countWeek(){
+  var done = 0, undone = 0;
+  for (var i = 0; i < 7; i++){ var c = countDay(i); done += c[0]; undone += c[1]; }
+  return [done, undone];
+}
+
+/* ---------- 桌面 8 格 ---------- */
+function render(){
+  var h = '', all = countWeek();
+  for (var i = 0; i < 7; i++){
+    var c = countDay(i), rows = '';
+    data.days[i].forEach(function(it, j){
+      rows += '<div class="item' + (it.done ? ' done' : '') + '">'
+           + '<span class="chk' + (it.done ? ' done' : '') + '" onclick="toggle(' + i + ',' + j + ')"></span>'
+           + '<input type="text" value="' + esc(it.t) + '" placeholder="事项" oninput="setItem(' + i + ',' + j + ',this.value)">'
+           + '</div>';
+    });
+    h += '<div class="cell">'
+       + '<div class="meta">' + week[i][0] + '<br>' + week[i][1] + '</div>'
+       + '<div class="stats" id="s' + i + '">完成 ' + c[0] + '<span class="undone">未完成 ' + c[1] + '</span></div>'
+       + '<div class="list">' + rows + '</div>'
+       + '<button class="add" onclick="addRow(' + i + ')">+ 添加事项</button>'
+       + '</div>';
+  }
+  var first = '<div class="cell week">'
+            + '<div class="meta">' + weekLabel(weekOffset) + '</div>'
+            + '<div class="stats">完成 ' + all[0] + '<span class="undone">未完成 ' + all[1] + '</span></div>'
+            + '<textarea class="review" placeholder="周复盘：做对了什么 / 没做什么 / 下周怎么调整…" oninput="setReview(this.value)">'
+            + esc(data.review) + '</textarea>'
+            + '</div>';
+  document.getElementById('sheet').innerHTML = first + h;
+}
+
+/* ---------- 手机端 ---------- */
+var view = 'day';
+var curDay = (new Date().getDay() + 6) % 7;
+function setView(v){
+  view = v;
+  document.getElementById('m-day-view').style.display = v === 'day' ? '' : 'none';
+  document.getElementById('m-week-view').style.display = v === 'week' ? '' : 'none';
+  document.getElementById('tab-day').className = 'm-tab' + (v === 'day' ? ' active' : '');
+  document.getElementById('tab-week').className = 'm-tab' + (v === 'week' ? ' active' : '');
+  if (v === 'week') renderWeek();
+}
+function shiftDay(n){ curDay = Math.max(0, Math.min(6, curDay + n)); renderDay(); }
+function jumpDay(i){ curDay = i; setView('day'); renderDay(); }
+function renderDay(){
+  var strip = '';
+  for (var i = 0; i < 7; i++){
+    var c = countDay(i);
+    strip += '<div class="day-chip' + (i === curDay ? ' active' : '') + '" onclick="jumpDay(' + i + ')">'
+           + ((c[0] + c[1]) > 0 ? '<span class="dot"></span>' : '')
+           + '<b>' + week[i][0] + '</b>' + week[i][2] + '</div>';
+  }
+  document.getElementById('day-strip').innerHTML = strip;
+  document.getElementById('prev-day').disabled = curDay === 0;
+  document.getElementById('next-day').disabled = curDay === 6;
+
+  var c = countDay(curDay), rows = '';
+  data.days[curDay].forEach(function(it, j){
+    rows += '<div class="m-item' + (it.done ? ' done' : '') + '">'
+         + '<span class="m-chk' + (it.done ? ' done' : '') + '" onclick="toggle(' + curDay + ',' + j + ')"></span>'
+         + '<input type="text" value="' + esc(it.t) + '" placeholder="写事项…" oninput="setItem(' + curDay + ',' + j + ',this.value)">'
+         + '</div>';
+  });
+  document.getElementById('day-card').innerHTML =
+      '<h2>' + week[curDay][0] + ' · ' + week[curDay][1] + '</h2>'
+    + '<div class="m-stat" id="m-stat">完成 ' + c[0] + '<span class="undone">未完成 ' + c[1] + '</span></div>'
+    + rows
+    + '<button class="m-add" onclick="addRow(' + curDay + ')">+ 添加事项</button>';
+}
+function renderWeek(){
+  var all = countWeek(), rows = '';
+  for (var i = 0; i < 7; i++){
+    var c = countDay(i);
+    rows += '<div class="wk-row" onclick="jumpDay(' + i + ')">'
+          + '<span>' + week[i][0] + '<span class="wdate">' + week[i][2] + '</span></span>'
+          + '<span class="wstat">✓ ' + c[0] + '<span>待 ' + c[1] + '</span></span>'
+          + '</div>';
+  }
+  document.getElementById('week-card').innerHTML =
+      '<h2>' + weekLabel(weekOffset) + '概览</h2>'
+    + '<div class="m-stat">完成 ' + all[0] + '<span class="undone">未完成 ' + all[1] + '</span></div>'
+    + rows
+    + '<div class="m-label">' + weekLabel(weekOffset) + '复盘</div>'
+    + '<textarea class="m-review" placeholder="做对了什么 / 没做什么 / 下周怎么调整…" oninput="setReview(this.value)">' + esc(data.review) + '</textarea>';
+}
+
+/* ---------- 共享操作 ---------- */
+function refresh(){
+  render();
+  if (view === 'day') renderDay(); else renderWeek();
+}
+function shiftWeek(n){
+  var off = weekOffset + n;
+  if (off < -260 || off > 260) return;
+  loadWeek(off);
+  refresh();
+  /* 切到别的周时拉一次云端，把另一台设备写过的记录补回来 */
+  if (typeof syncCfg !== 'undefined' && syncCfg.token && typeof pullSync === 'function' && !isEditing()){
+    pullSync().then(function(changed){ if (changed){ loadWeek(off); refresh(); } }).catch(function(){});
+  }
+}
+function goThisWeek(){ if (weekOffset !== 0) shiftWeek(-weekOffset); }
+function toggle(i, j){ data.days[i][j].done = !data.days[i][j].done; save(); refresh(); }
+function addRow(i){ data.days[i].push({t:'',done:false}); save(); refresh(); }
+function setReview(v){ data.review = v; save(); }
+function setItem(i, j, v){
+  data.days[i][j].t = v; save();
+  var c = countDay(i), all = countWeek();
+  var desk = document.getElementById('s' + i);
+  if (desk) desk.innerHTML = '完成 ' + c[0] + '<span class="undone">未完成 ' + c[1] + '</span>';
+  if (view === 'day' && i === curDay){
+    var m = document.getElementById('m-stat');
+    if (m) m.innerHTML = '完成 ' + c[0] + '<span class="undone">未完成 ' + c[1] + '</span>';
+  }
+}
+function clearWeek(){
+  if (!confirm('清空「' + weekLabel(weekOffset) + '」的所有记录？此操作不可撤销。')) return;
+  try { localStorage.removeItem(storageKey); } catch (e) {}
+  data = emptyData();
+  save(); refresh();
+}
+render(); renderDay();
+
+/* ---------- 云同步（Gist） ---------- */
+var SYNC_CFG = 'a4-week-workbench-sync-v1';
+var GIST_ID = '189186434208ca5d0460d0fb52eaa5f6';
+var GIST_FILE = 'week-workbench-data.json';
+var syncCfg = { token:'', gistId:GIST_ID };
+try { var sc = JSON.parse(localStorage.getItem(SYNC_CFG)); if (sc) syncCfg = sc; } catch (e) {}
+function saveSync(){ try { localStorage.setItem(SYNC_CFG, JSON.stringify(syncCfg)); } catch (e) {} }
+function syncMsg(t){ var el = document.getElementById('syncMsg'); if (el) el.textContent = t; }
+function openSync(){
+  document.getElementById('syncToken').value = syncCfg.token || '';
+  document.getElementById('syncGist').value = syncCfg.gistId || GIST_ID;
+  syncMsg(syncCfg.token ? '已启用，每 45 秒自动同步。' : '未启用。填写 Token 后点「启用并同步」。');
+  document.getElementById('syncModal').hidden = false;
+}
+function closeSync(){ document.getElementById('syncModal').hidden = true; }
+function gistReq(path, method, body){
+  return fetch('https://api.github.com' + path, {
+    method: method || 'GET',
+    headers: {
+      'Authorization': 'Bearer ' + syncCfg.token,
+      'Accept': 'application/vnd.github+json',
+      'Content-Type': 'application/json'
+    },
+    body: body ? JSON.stringify(body) : undefined
+  }).then(function(res){
+    if (res.status === 401 || res.status === 403 || res.status === 404) throw new Error('AUTH');
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return res.json();
+  });
+}
+/* 汇总本机所有周的数据 */
+function collectWeeks(){
+  var out = {};
+  try {
+    for (var i = 0; i < localStorage.length; i++){
+      var k = localStorage.key(i);
+      if (k && k.indexOf('a4-week-workbench-') === 0 && k !== SYNC_CFG){
+        out[k] = JSON.parse(localStorage.getItem(k));
+      }
+    }
+  } catch (e) {}
+  return out;
+}
+function applyWeeks(weeks){
+  var changed = false;
+  Object.keys(weeks || {}).forEach(function(k){
+    var remote = weeks[k], local = null;
+    try { local = JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) {}
+    if (remote && remote.days && remote.days.length === 7 &&
+        (!local || (remote.updatedAt || 0) > (local.updatedAt || 0))){
+      try { localStorage.setItem(k, JSON.stringify(remote)); changed = true; } catch (e) {}
+    }
+  });
+  return changed;
+}
+function pullSync(){
+  if (!syncCfg.token) return Promise.resolve(false);
+  return gistReq('/gists/' + syncCfg.gistId).then(function(g){
+    var f = g.files && g.files[GIST_FILE];
+    if (!f || !f.content) return false;
+    var payload = JSON.parse(f.content);
+    return applyWeeks(payload.weeks);
+  });
+}
+function pushSync(){
+  if (!syncCfg.token) return Promise.resolve(false);
+  var files = {}; files[GIST_FILE] = { content: JSON.stringify({ weeks: collectWeeks() }) };
+  return gistReq('/gists/' + syncCfg.gistId, 'PATCH', { files: files }).then(function(){ return true; });
+}
+function isEditing(){
+  var a = document.activeElement;
+  return a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA');
+}
+function syncNow(quiet){
+  if (!syncCfg.token) { if (!quiet) syncMsg('请先填 Token 并启用。'); return; }
+  if (!quiet) syncMsg('同步中…');
+  pullSync().then(function(changed){
+    if (changed && !isEditing()){
+      try { data = JSON.parse(localStorage.getItem(storageKey)) || data; } catch (e) {}
+      refresh();
+    }
+    return pushSync();
+  }).then(function(){
+    if (!quiet) syncMsg('已同步 · ' + new Date().toLocaleTimeString('zh-CN', {hour:'2-digit',minute:'2-digit'}));
+  }).catch(function(err){
+    syncMsg(err.message === 'AUTH' ? 'Token 无效或 Gist ID 不对，请检查（401）。' : '同步失败：' + err.message);
+  });
+}
+function syncEnable(){
+  var t = document.getElementById('syncToken').value.trim();
+  var g = document.getElementById('syncGist').value.trim() || GIST_ID;
+  if (!t) { syncMsg('请先填 GitHub Token。'); return; }
+  syncCfg = { token: t, gistId: g }; saveSync();
+  syncNow(false);
+}
+function syncDisable(){
+  syncCfg = { token:'', gistId:GIST_ID }; saveSync();
+  syncMsg('已停用，数据仍保留在本机。');
+}
+function syncPull(){
+  if (!syncCfg.token) { syncMsg('请先填 Token 并启用。'); return; }
+  syncMsg('下载中…');
+  pullSync().then(function(changed){
+    if (changed){
+      try { data = JSON.parse(localStorage.getItem(storageKey)) || data; } catch (e) {}
+      if (!isEditing()) refresh();
+    }
+    syncMsg(changed ? '已下载云端最新记录。' : '本机已是最新。');
+  }).catch(function(err){ syncMsg(err.message === 'AUTH' ? 'Token 无效或 Gist ID 不对（401）。' : '下载失败：' + err.message); });
+}
+var pushTimer = null;
+function schedulePush(){
+  if (!syncCfg.token) return;
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(function(){ pushSync().catch(function(){}); }, 800);
+}
+if (syncCfg.token) setInterval(function(){ if (!isEditing()) syncNow(true); }, 45000);
+
+/* 安装交给浏览器原生提示：根域 scope + 不拦截 beforeinstallprompt，小米浏览器才会自动弹 */
+
+/* Service Worker：联网优先取页面，静态资源缓存 */
+if (navigator.serviceWorker){
+  navigator.serviceWorker.register('/sw.js').catch(function(){});
+}
+</script>
+
+</body>
+</html>
