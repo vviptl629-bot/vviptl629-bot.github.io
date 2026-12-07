@@ -1,7 +1,7 @@
 /* 极简 Service Worker：全量网络优先 + 离线兜底。
    不在 install 阶段预缓存 —— 任一资源缺失都不会让 SW 安装失败，页面永远能打开。
    也不做 cache-first —— 永远不会拿旧清单/旧图标把浏览器的安装状态搞乱。 */
-var CACHE = 'wb-v8';
+var CACHE = 'wb-v9';
 
 self.addEventListener('install', function(e){
   e.waitUntil(self.skipWaiting());
