@@ -4,11 +4,17 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="application-name" content="周工作台">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="周工作台">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="shortcut icon" href="/favicon.ico">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="apple-touch-icon" sizes="192x192" href="/icon-192.png">
 <script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
 <title>周工作台 · 完成 / 未完成 · 周复盘</title>
 <style>
@@ -95,8 +101,15 @@
 
   /* ---------- 手机端 ---------- */
   .mobile-wrap{display:none;width:100%;max-width:640px;margin:0 auto}
+  .m-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+  .m-head-txt{min-width:0}
   .m-head h1{font-size:20px;margin:0 0 4px}
   .m-head p{margin:0;font-size:12px;color:var(--muted)}
+  .m-gear{
+    flex:none;width:38px;height:38px;padding:0;border:1px solid var(--line);border-radius:10px;
+    background:var(--card);color:var(--accent);display:flex;align-items:center;justify-content:center;cursor:pointer;
+  }
+  .m-gear:active{background:rgba(14,148,136,.12)}
   .m-tabs{display:flex;gap:8px;margin:16px 0 12px}
   .m-tab{
     flex:1;min-height:46px;border:1px solid var(--line);background:transparent;color:var(--muted);
@@ -139,12 +152,6 @@
     width:100%;min-height:44px;margin-top:4px;background:transparent;border:1px dashed var(--line);
     border-radius:10px;color:var(--accent);font-size:15px;font-weight:700;cursor:pointer;
   }
-  .m-nav{display:flex;gap:10px;margin-bottom:16px}
-  .m-nav button{
-    flex:1;min-height:46px;background:transparent;border:1px solid var(--line);border-radius:10px;
-    color:var(--text);font-size:15px;cursor:pointer;
-  }
-  .m-nav button:disabled{opacity:.35;cursor:default}
   .wk-row{
     display:flex;align-items:center;justify-content:space-between;gap:10px;
     padding:12px 4px;border-bottom:1px solid var(--line);cursor:pointer;font-size:15px;
@@ -164,10 +171,6 @@
   }
 
   .btn[hidden]{display:none!important}
-  .m-sync{
-    margin-top:8px;min-height:38px;padding:0 14px;background:transparent;color:var(--accent);
-    border:1px solid var(--accent);border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;
-  }
   .sync-label{display:block;font-size:12px;color:var(--muted);margin:14px 0 6px}
   .sync-input{
     width:100%;min-height:44px;background:var(--bg);border:1px solid var(--line);border-radius:8px;
@@ -203,7 +206,7 @@
   @page{size:A4 landscape;margin:5mm}
   @media print{
     html,body{background:#fff!important;color:#000!important;padding:0!important;margin:0!important;display:block!important}
-    .toolbar,.add,.mobile-wrap{display:none!important}
+    .toolbar,.add,.mobile-wrap,.install-help{display:none!important}
     .sheet{width:287mm!important;height:200mm!important;background:#fff!important;border-color:#000!important;display:grid!important}
     .cell{border-color:#000!important}
     .meta,.stats,.stats .undone,.item input,.week .review{color:#000!important;background:transparent!important}
@@ -211,6 +214,18 @@
     .item.done input{text-decoration:none!important;color:#000!important}
     .item input{border-bottom:0!important}
   }
+
+  /* 安装指引：纯文字说明，不拦截任何浏览器安装事件 */
+  .install-help{
+    width:287mm;max-width:100%;margin-top:16px;border:1px solid var(--line);
+    border-radius:10px;background:#fff;font-size:12px;color:var(--muted);
+  }
+  .install-help summary{cursor:pointer;padding:11px 14px;font-weight:700;color:var(--accent)}
+  .install-help .ih-body{padding:0 14px 12px;line-height:1.75}
+  .install-help .ih-body p{margin:8px 0}
+  .install-help .ih-body b{color:var(--text)}
+  .install-help .ih-note{font-size:11px}
+  @media (max-width:700px){ .install-help{width:100%} }
 </style>
 </head>
 <body>
@@ -238,9 +253,13 @@
 
   <div class="mobile-wrap">
     <div class="m-head">
-      <h1>周工作台</h1>
-      <p id="m-range">—</p>
-      <button class="m-sync" onclick="openSync()">云同步 · 手机电脑互通</button>
+      <div class="m-head-txt">
+        <h1>周工作台</h1>
+        <p id="m-range">—</p>
+      </div>
+      <button class="m-gear" onclick="openSync()" aria-label="云同步设置" title="云同步设置">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.65 1.65 0 0 0 15 19.4a1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09A1.65 1.65 0 0 0 15 4.6a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.14.36.4.66.73.86.3.18.65.28 1 .28H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+      </button>
     </div>
     <div class="m-week-nav">
       <button class="nav-btn" onclick="shiftWeek(-1)">‹ 上周</button>
@@ -255,16 +274,22 @@
     <div id="m-day-view">
       <div class="day-strip" id="day-strip"></div>
       <div class="m-card" id="day-card"></div>
-      <div class="m-nav">
-        <button id="prev-day" onclick="shiftDay(-1)">← 前一天</button>
-        <button id="next-day" onclick="shiftDay(1)">后一天 →</button>
-      </div>
     </div>
     <div id="m-week-view" style="display:none">
       <div class="m-card" id="week-card"></div>
       <button class="m-clear" onclick="clearWeek()">清空本周记录</button>
     </div>
   </div>
+
+  <details class="install-help">
+    <summary>装到手机桌面（一次设置，以后点图标直接打开）</summary>
+    <div class="ih-body">
+      <p><b>小米 / 华为 / OPPO / vivo 自带浏览器</b>：底部菜单「⋮ / 三横线」→ <b>添加到桌面</b> → 若弹出两个选项，务必选 <b>「安装网页应用」</b>（不要选「创建快捷方式」，那只是个书签）。</p>
+      <p><b>菜单里没有「安装网页应用」</b>：用 Chrome 打开本页 → 右上「⋮」→ <b>安装应用 / 添加到主屏幕</b>。</p>
+      <p><b>桌面没出现图标</b>：系统设置 → 应用权限 → 找到该浏览器 → 允许「创建桌面快捷方式」，再回来重做一次。</p>
+      <p class="ih-note">图标为绿底白色「7」。若装过旧版，先长按卸载旧图标并清一次浏览器缓存，再按上面重装。</p>
+    </div>
+  </details>
 
   <div class="modal-mask" id="syncModal" hidden>
     <div class="modal-card">
@@ -388,7 +413,6 @@ function setView(v){
   document.getElementById('tab-week').className = 'm-tab' + (v === 'week' ? ' active' : '');
   if (v === 'week') renderWeek();
 }
-function shiftDay(n){ curDay = Math.max(0, Math.min(6, curDay + n)); renderDay(); }
 function jumpDay(i){ curDay = i; setView('day'); renderDay(); }
 function renderDay(){
   var strip = '';
@@ -399,8 +423,6 @@ function renderDay(){
            + '<b>' + week[i][0] + '</b>' + week[i][2] + '</div>';
   }
   document.getElementById('day-strip').innerHTML = strip;
-  document.getElementById('prev-day').disabled = curDay === 0;
-  document.getElementById('next-day').disabled = curDay === 6;
 
   var c = countDay(curDay), rows = '';
   data.days[curDay].forEach(function(it, j){
